@@ -135,6 +135,7 @@
       <div class="row"><span class="kbd">WASD / &larr;&uarr;&darr;&rarr;</span><span class="desc">Move your lantern</span></div>
       <div class="row"><span class="kbd">Click</span><span class="desc">Pathfind through the dark</span></div>
       <div class="row"><span class="kbd">R</span><span class="desc">Restart the level</span></div>
+      <div class="row"><span class="kbd">M</span><span class="desc">Mute sound</span></div>
       <div class="row"><span class="kbd">Esc</span><span class="desc">Back to menu</span></div>
     </div>
     <p class="prompt">Press <b>Enter</b> or click to begin</p>
@@ -279,6 +280,7 @@ function bfsPath(grid, rows, cols, startR, startC, goalR, goalC) {
 /* ---------------------------------------------------------------- audio */
 const Sound = {
   ctx: null,
+  muted: false,
   ensure() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -288,6 +290,7 @@ const Sound = {
     return this.ctx;
   },
   tone(freq, dur, type, gain, when) {
+    if (this.muted) return;
     const ctx = this.ensure();
     if (!ctx) return;
     const t = ctx.currentTime + (when || 0);
@@ -883,6 +886,13 @@ function say(text) {
   state.msgUntil = performance.now() + 2000;
 }
 
+function toggleMute() {
+  Sound.muted = !Sound.muted;
+  try { localStorage.setItem('torchlight.muted', Sound.muted ? '1' : '0'); } catch (e) {}
+  say(Sound.muted ? 'Sound off' : 'Sound on');
+  if (!Sound.muted) Sound.start();
+}
+
 function tryMove(dr, dc) {
   if (state.phase !== 'play' || state.moving) return;
   state.path = [];
@@ -921,6 +931,7 @@ function onKeyDown(e) {
       const d = { w: [-1, 0], s: [1, 0], a: [0, -1], d: [0, 1] }[k];
       tryMove(d[0], d[1]);
     } else if (k === 'r' || k === 'R') { e.preventDefault(); replayLevel(); }
+    else if (k === 'm' || k === 'M') { e.preventDefault(); toggleMute(); }
     else if (k === 'Escape') { e.preventDefault(); toTitle(); }
   }
 }
@@ -1081,6 +1092,7 @@ state.speed = 4.2; // cells per second
 
 function boot() {
   layout();
+  try { Sound.muted = localStorage.getItem('torchlight.muted') === '1'; } catch (e) {}
   if (shot) {
     runShot(shot);
   } else {
